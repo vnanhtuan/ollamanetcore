@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ainetcore")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2cbac9ceba4c605122f732ad82e7e6ea84801388")]
 [assembly: System.Reflection.AssemblyProductAttribute("ainetcore")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ainetcore")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
