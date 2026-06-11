@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ollama Vision AI Chat</title>
+    <!-- Thêm thư viện marked.js để render Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Sử dụng Tailwind CSS kèm plugin typography để style các thẻ Markdown -->
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <style>
+        /* Tùy chỉnh thanh cuộn cho khu vực chat */
+        .scrollbar-custom::-webkit-scrollbar { width: 6px; }
+        .scrollbar-custom::-webkit-scrollbar-track { background: #f1f1f1; }
+        .scrollbar-custom::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .scrollbar-custom::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Hiệu ứng nhấp nháy cho con trỏ (như đang gõ phím) */
+        .cursor-blink { animation: blink 1s step-end infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        /* Chỉnh sửa nhẹ style của typography để phù hợp với chat bubble */
+        .prose p { margin-top: 0.5em; margin-bottom: 0.5em; }
+        .prose > :first-child { margin-top: 0; }
+        .prose > :last-child { margin-bottom: 0; }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen flex flex-col font-sans text-gray-800">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm py-4 px-6 flex items-center justify-between z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">AI</div>
+            <h1 class="text-xl font-bold text-gray-700">Ollama AI Chat</h1>
+        </div>
+        <div class="text-sm text-gray-500">Streaming & Markdown UI</div>
+    </header>
+
+    <!-- Chat Area -->
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-custom" id="chat-container">
+        <!-- Vùng hiển thị đoạn chat sẽ được Javascript chèn vào đây -->
+        <div class="flex flex-col gap-6 max-w-4xl mx-auto pb-20" id="chat-history">
+            <!-- Tin nhắn chào mừng -->
+            <div class="flex gap-4">
+                <div class="w-8 h-8 rounded-full bg-blue-600 flex-shrink-0 flex items-center justify-center text-white text-xs font-bold mt-1">AI</div>
+                <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-5 py-3 shadow-sm max-w-[85%] text-gray-700 leading-relaxed prose prose-sm max-w-none">
+                    Chào bạn! Tôi là trợ lý AI. Bạn có thể hỏi tôi bằng văn bản hoặc tải lên một bức ảnh để tôi phân tích nhé!
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Input Area (Form) -->
+    <footer class="bg-white border-t border-gray-200 p-4 sm:p-6 z-10 sticky bottom-0">
+        <form id="ai-form" class="max-w-4xl mx-auto flex flex-col sm:flex-row gap-3 items-end">
+            
+            <!-- Vùng chọn ảnh -->
+            <div class="flex-shrink-0 relative">
+                <input type="file" id="image-upload" name="image" accept="image/*" class="hidden">
+                <label for="image-upload" id="upload-btn" class="cursor-pointer flex flex-col items-center justify-center w-20 h-20 bg-gray-100 hover:bg-gray-200 border-2 border-dashed border-gray-300 rounded-xl transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-500 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    <span class="text-[10px] text-gray-500 font-medium">Tải ảnh</span>
+                </label>
+                <!-- Nơi hiển thị ảnh preview nhỏ (ẩn đi lúc đầu) -->
+                <div id="image-preview-container" class="hidden absolute inset-0 w-20 h-20 rounded-xl overflow-hidden border border-gray-300 shadow-sm bg-white">
+                    <img id="image-preview" class="w-full h-full object-cover" src="" alt="Preview">
+                    <button type="button" id="remove-image-btn" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600">×</button>
+                </div>
+            </div>
+
+            <!-- Vùng nhập câu hỏi -->
+            <div class="flex-1 w-full relative">
+                <input type="text" id="prompt-input" name="prompt" placeholder="Nhập câu hỏi của bạn..." class="w-full bg-gray-100 border border-gray-200 text-gray-800 rounded-2xl px-5 py-3 pr-14 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all" required>
+                
+                <!-- Nút Submit -->
+                <button type="submit" id="submit-btn" class="absolute right-2 bottom-1.5 w-10 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-full flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 -ml-0.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                    </svg>
+                </button>
+            </div>
+        </form>
+    </footer>
+
+    <script>
+        // Các DOM elements
+        const form = document.getElementById('ai-form');
+        const imageUpload = document.getElementById('image-upload');
+        const uploadBtn = document.getElementById('upload-btn');
+        const previewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const removeImageBtn = document.getElementById('remove-image-btn');
+        const chatHistory = document.getElementById('chat-history');
+        const chatContainer = document.getElementById('chat-container');
+        const submitBtn = document.getElementById('submit-btn');
+        const promptInput = document.getElementById('prompt-input');
+
+        // Hàm cuộn xuống cuối khung chat
+        const scrollToBottom = () => {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        };
+
+        // Logic hiển thị ảnh xem trước khi người dùng chọn file
+        imageUpload.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                    uploadBtn.classList.add('hidden');
+                    previewContainer.classList.remove('hidden');
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        // Nút xóa ảnh đã chọn
+        removeImageBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            imageUpload.value = '';
+            imagePreview.src = '';
+            previewContainer.classList.add('hidden');
+            uploadBtn.classList.remove('hidden');
+        });
+
+        // Xử lý gửi Form
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const promptText = promptInput.value.trim();
+            const file = imageUpload.files[0];
+            
+            if (!promptText) {
+                alert("Vui lòng nhập câu hỏi.");
+                return;
+            }
+
+            // 1. Thêm tin nhắn của User vào khung chat (Có thể kèm ảnh hoặc không)
+            let imageHtml = '';
+            if (file) {
+                imageHtml = `<img src="${imagePreview.src}" class="w-32 h-32 object-cover rounded-lg mb-2 border border-blue-400">`;
+            }
+
+            const userMsgHtml = `
+                <div class="flex gap-4 justify-end">
+                    <div class="bg-blue-600 text-white rounded-2xl rounded-tr-none px-5 py-3 shadow-sm max-w-[85%] leading-relaxed flex flex-col items-end">
+                        ${imageHtml}
+                        <span>${promptText}</span>
+                    </div>
+                    <div class="w-8 h-8 rounded-full bg-gray-300 flex-shrink-0 flex items-center justify-center text-gray-600 text-xs font-bold mt-1">U</div>
+                </div>
+            `;
+            chatHistory.insertAdjacentHTML('beforeend', userMsgHtml);
+            
+            // Xóa ô nhập liệu và reset phần ảnh sau khi gửi
+            promptInput.value = '';
+            if (file) {
+                imageUpload.value = '';
+                imagePreview.src = '';
+                previewContainer.classList.add('hidden');
+                uploadBtn.classList.remove('hidden');
+            }
+
+            // Đổi trạng thái nút bấm thành Loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+            scrollToBottom();
+
+            // 2. Tạo sẵn bong bóng chat cho AI để hứng dữ liệu trả về
+            // Thêm class 'prose prose-sm max-w-none' để Tailwind Typography làm đẹp nội dung Markdown
+            const aiMsgId = 'ai-msg-' + Date.now();
+            const aiMsgHtml = `
+                <div class="flex gap-4">
+                    <div class="w-8 h-8 rounded-full bg-blue-600 flex-shrink-0 flex items-center justify-center text-white text-xs font-bold mt-1">AI</div>
+                    <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-5 py-3 shadow-sm max-w-[85%] text-gray-700 leading-relaxed overflow-hidden prose prose-sm max-w-none">
+                        <span id="${aiMsgId}"></span><span class="cursor-blink font-bold text-blue-600" id="${aiMsgId}-cursor">|</span>
+                    </div>
+                </div>
+            `;
+            chatHistory.insertAdjacentHTML('beforeend', aiMsgHtml);
+            const aiTextElement = document.getElementById(aiMsgId);
+            const aiCursorElement = document.getElementById(`${aiMsgId}-cursor`);
+            scrollToBottom();
+
+            // Biến lưu trữ toàn bộ chuỗi markdown được trả về
+            let fullMarkdownText = "";
+
+            // 3. Chuẩn bị gọi API tùy theo việc có ảnh hay không
+            try {
+                let apiUrl = '';
+                let fetchOptions = {};
+
+                if (file) {
+                    apiUrl = '/api/ollama/analyze-image';
+                    const formData = new FormData();
+                    formData.append('image', file);
+                    formData.append('prompt', promptText);
+
+                    fetchOptions = {
+                        method: 'POST',
+                        body: formData
+                    };
+                } else {
+                    apiUrl = '/api/ollama/generate';
+                    fetchOptions = {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ prompt: promptText })
+                    };
+                }
+
+                // Thực hiện gọi API
+                const response = await fetch(apiUrl, fetchOptions);
+
+                if (!response.ok) {
+                    aiTextElement.innerHTML = `<span class="text-red-500">Lỗi kết nối. Server trả về mã ${response.status}</span>`;
+                    return;
+                }
+
+                const contentType = response.headers.get("content-type");
+                
+                if (contentType && contentType.includes("application/json")) {
+                    // Xử lý API trả về dạng JSON
+                    const data = await response.json();
+                    // Parse toàn bộ dữ liệu markdown sang HTML
+                    aiTextElement.innerHTML = marked.parse(data.result);
+                    scrollToBottom();
+                } else {
+                    // Xử lý API trả về dạng Streaming text
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder("utf-8");
+                    let done = false;
+
+                    while (!done) {
+                        const { value, done: readerDone } = await reader.read();
+                        done = readerDone;
+
+                        if (value) {
+                            let chunkText = decoder.decode(value, { stream: true });
+                            // Cộng dồn nội dung mới vào biến lưu trữ tổng
+                            fullMarkdownText += chunkText;
+                            // Parse toàn bộ chuỗi tính đến thời điểm hiện tại sang HTML
+                            aiTextElement.innerHTML = marked.parse(fullMarkdownText);
+                            scrollToBottom();
+                        }
+                    }
+                }
+            } catch (error) {
+                aiTextElement.innerHTML += `<br><span class="text-red-500 mt-2 block">Lỗi: ${error.message}</span>`;
+            } finally {
+                // Khôi phục nút bấm và ẩn con trỏ nhấp nháy khi hoàn thành
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 -ml-0.5" viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" /></svg>`;
+                if (aiCursorElement) aiCursorElement.remove();
+            }
+        });
+    </script>
+</body>
+</html>

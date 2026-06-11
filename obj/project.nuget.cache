@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "dgSpecHash": "FqS29Gcb7+U=",
+  "success": true,
+  "projectFilePath": "/Users/vnanhtuan/Projects/ollamaapi/ainetcore/ainetcore.csproj",
+  "expectedPackageFiles": [
+    "/Users/vnanhtuan/.nuget/packages/microsoft.aspnetcore.openapi/10.0.1/microsoft.aspnetcore.openapi.10.0.1.nupkg.sha512",
+    "/Users/vnanhtuan/.nuget/packages/microsoft.extensions.ai.abstractions/10.4.1/microsoft.extensions.ai.abstractions.10.4.1.nupkg.sha512",
+    "/Users/vnanhtuan/.nuget/packages/microsoft.openapi/2.0.0/microsoft.openapi.2.0.0.nupkg.sha512",
+    "/Users/vnanhtuan/.nuget/packages/ollamasharp/5.4.25/ollamasharp.5.4.25.nupkg.sha512",
+    "/Users/vnanhtuan/.nuget/packages/scalar.aspnetcore/2.16.2/scalar.aspnetcore.2.16.2.nupkg.sha512"
+  ],
+  "logs": []
+}
